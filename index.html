@@ -35,7 +35,7 @@ button.x{color:#b91c1c}
 .tw{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{border:1px solid var(--bd);padding:5px 7px;text-align:left;vertical-align:middle}
-th{background:var(--ac2);font-size:12px}tr.sep td{border-top:2px solid var(--tx)}
+th{background:var(--ac2);font-size:12px}tr.sep td{border-top:2px solid var(--tx)}tr.miss td{background:#fecaca;color:#7f1d1d}tr.miss input.cm{color:#7f1d1d}@media (prefers-color-scheme:dark){tr.miss td{background:#5b1a1a;color:#fecaca}tr.miss input.cm{color:#fecaca}}
 td.c{text-align:center}
 td input.cm{border:0;background:transparent;padding:2px}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--ac)}
@@ -163,14 +163,14 @@ return null}
 function opt(p){
 const L=p.len.split(/[,;\s]+/).map(Number).filter(x=>x>0).sort((a,b)=>a-b),k=parseFloat(p.kerf)||0;
 const list=[];p.pcs.forEach(c=>{const l=+c.l,q=parseInt(c.q)||0;for(let n=0;n<q&&l>0;n++)list.push(l)});
-list.sort((a,b)=>b-a);const bars=[],rej=[],miss=[],mx=parseInt(p.qty)>0?parseInt(p.qty):Infinity;
+list.sort((a,b)=>b-a);const bars=[],rej=[],miss=[],stock=parseInt(p.qty)>0?parseInt(p.qty):Infinity,mx=Infinity;
 for(const l of list){
 let b=bars.find(b=>b.s+l+k*(b.c.length+1)<=b.L||(b.c.length==0&&l<=b.L));
-if(!b){const Lb=L.find(x=>x>=l);if(!Lb){rej.push(l);continue}if(bars.length>=mx){miss.push(l);continue}b={L:Lb,c:[],s:0};bars.push(b)}
+if(!b){const Lb=L.find(x=>x>=l);if(!Lb){rej.push(l);continue}b={L:Lb,c:[],s:0};bars.push(b)}
 b.c.push(l);b.s+=l}
 if(L.length==1&&bars.length>1&&!miss.length){const ex=exact(list.filter(l=>l<=L[0]),L[0],k,bars.length-1);if(ex&&ex.length<=mx){bars.length=0;ex.forEach(b=>bars.push(b))}}
 bars.forEach(b=>b.ch=b.L-b.s-k*(b.c.length>1?b.c.length-1:0));
-return{bars,rej,miss,k}}
+if(bars.length>stock)bars.sort((a,b)=>a.ch-b.ch);bars.forEach((b,i)=>b.x=i>=stock);return{bars,rej,miss,k,stock,extra:Math.max(0,bars.length-stock)}}
 function calc(){
 const o=document.getElementById('out');
 if(!P.length){o.innerHTML='<p class="empty">Ajoutez un profil pour commencer.</p>';return}
@@ -180,11 +180,11 @@ const kgm=mlin(p),W=mm=>kgm?fmt(mm/1000*kgm):'—';{const e=document.getElementB
 const rows=r.bars.map((b,j)=>{const g={};b.c.forEach(x=>g[x]=(g[x]||0)+1);
 const e=Object.entries(g).sort((a,c)=>c[0]-a[0]),n=e.length,c0=Math.round(b.ch*10)/10;
 return e.map(([l,q],k)=>{const key=j+'_'+k,m=p.n[key]||{};
-return`<tr${k?'':' class="sep"'}>${k?'':`<td class="c" rowspan="${n}">${j+1}</td><td class="c" rowspan="${n}">${b.L}</td>`}<td class="c">${l}</td><td class="c">${q}</td>${SW?`<td class="c">${W(l)}</td><td class="c">${W(l*q)}</td>`:''}${k?'':`<td class="c" rowspan="${n}">${c0}</td>`}<td style="min-width:130px"><input class="cm" value="${esc(m.c||'')}" placeholder="…" oninput="nt(${i},'${key}','c',this.value)"></td><td class="c"><input type="checkbox" ${m.k?'checked':''} onchange="nt(${i},'${key}','k',this.checked)"></td></tr>`}).join('')}).join('');
+return`<tr class="${k?'':'sep'} ${b.x?'miss':''}">${k?'':`<td class="c" rowspan="${n}">${j+1}</td><td class="c" rowspan="${n}">${b.L}</td>`}<td class="c">${l}</td><td class="c">${q}</td>${SW?`<td class="c">${W(l)}</td><td class="c">${W(l*q)}</td>`:''}${k?'':`<td class="c" rowspan="${n}">${c0}</td>`}<td style="min-width:130px"><input class="cm" value="${esc(m.c||'')}" placeholder="…" oninput="nt(${i},'${key}','c',this.value)"></td><td class="c"><input type="checkbox" ${m.k?'checked':''} onchange="nt(${i},'${key}','k',this.checked)"></td></tr>`}).join('')}).join('');
 return`<div class="fiche card"><h3><span class="ico">${svg(p.shape)}</span>${esc(p.name||'Profil sans nom')} <span style="font-weight:400;color:var(--mu);font-size:13px">(${N[p.shape]})</span></h3>
 <div class="meta">Coupe : ${p.kerf||0} mm · ${r.bars.length} barre(s) utilisée(s) · Barres dispo : ${p.qty?esc(p.qty):'∞'} · Chutes : ${tot?Math.round(ch/tot*1000)/10:0} %</div>
 <div class="meta">Matière : ${MAT[p.mat||'acier'].n}${kgm&&SW?` · ${fmt(kgm)} kg/m · Poids des pièces : ${W(r.bars.reduce((a,b)=>a+b.s,0))} kg · Barres : ${W(tot)} kg · Chutes : ${W(ch)} kg`:SW&&!kgm?' · renseignez les dimensions pour obtenir les poids':''}</div>
-${r.miss.length?`<div class="meta" style="color:#b91c1c">Stock de barres insuffisant : ${r.miss.length} pièce(s) non placée(s) (${[...new Set(r.miss)].join(', ')} mm)</div>`:''}${r.rej.length?`<div class="meta" style="color:#b91c1c">Pièce(s) plus longue(s) que les barres : ${[...new Set(r.rej)].join(', ')} mm</div>`:''}
+${r.extra?`<div class="meta" style="color:#b91c1c;font-weight:600">Stock insuffisant : il manque ${r.extra} barre(s) (lignes en rouge)</div>`:''}${r.rej.length?`<div class="meta" style="color:#b91c1c">Pièce(s) plus longue(s) que les barres : ${[...new Set(r.rej)].join(', ')} mm</div>`:''}
 ${r.bars.length?`<div class="tw"><table><thead><tr><th>Barre</th><th>Barre d'origine (mm)</th><th>Longueur (mm)</th><th>Qté</th>${SW?'<th>Poids unit. (kg)</th><th>Poids ligne (kg)</th>':''}<th>Chute</th><th>Commentaire</th><th>✔</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="empty">Aucune pièce saisie.</p>'}</div>`}).join('')}
 
 function pdfIcon(d,k,x,y){
@@ -219,12 +219,12 @@ if(y>235){d.addPage();y=14}
 pdfIcon(d,p.shape,12,y-5);
 d.setFont('helvetica','bold');d.setFontSize(12);d.text((p.name||'Profil sans nom')+'  ('+N[p.shape]+')',24,y);
 d.setFont('helvetica','normal');d.setFontSize(9);
-d.text('Coupe : '+(p.kerf||0)+' mm  -  '+r.bars.length+' barre(s)  -  Dispo : '+(p.qty||'illimité')+'  -  Chutes : '+(tot?Math.round(ch/tot*1000)/10:0)+' %',24,y+5);
+d.text('Coupe : '+(p.kerf||0)+' mm  -  '+r.bars.length+' barre(s)  -  Dispo : '+(p.qty||'illimité')+'  -  Chutes : '+(tot?Math.round(ch/tot*1000)/10:0)+' %'+(r.extra?'  -  MANQUE '+r.extra+' BARRE(S) (lignes rouges)':''),24,y+5);
 d.text('Matière : '+MAT[p.mat||'acier'].n+(kgm&&SW?'  -  '+fmt(kgm)+' kg/m  -  Poids pièces : '+W(r.bars.reduce((a,b)=>a+b.s,0))+' kg  -  Barres : '+W(tot)+' kg  -  Chutes : '+W(ch)+' kg':''),24,y+10);
-const body=[],keys=[],C={halign:'center'};
+const body=[],keys=[],bx=[],C={halign:'center'};
 r.bars.forEach((b,j)=>{const g={};b.c.forEach(x=>g[x]=(g[x]||0)+1);
 const e=Object.entries(g).sort((a,c)=>c[0]-a[0]),n=e.length;
-e.forEach(([l,q],k)=>{const key=j+'_'+k;keys.push(key);const row=[];
+e.forEach(([l,q],k)=>{const key=j+'_'+k;keys.push(key);bx.push(b.x);const row=[];
 if(!k)row.push({content:String(j+1),rowSpan:n,styles:C},{content:String(b.L),rowSpan:n,styles:C});
 row.push({content:String(l),styles:C},{content:String(q),styles:C},...(SW?[{content:W(l),styles:C},{content:W(l*q),styles:C}]:[]));
 if(!k)row.push({content:String(Math.round(b.ch*10)/10),rowSpan:n,styles:C});
@@ -233,6 +233,7 @@ d.autoTable({startY:y+14,margin:{left:12,right:12},head:[['Barre',"Barre d'origi
 styles:{fontSize:9,cellPadding:1.8,textColor:0,lineColor:[120,120,120],lineWidth:.2,minCellHeight:8,valign:'middle'},
 headStyles:{fillColor:[235,235,235],textColor:0,halign:'center'},
 columnStyles:SW?{0:{cellWidth:12},1:{cellWidth:22},2:{cellWidth:20},3:{cellWidth:11},4:{cellWidth:17},5:{cellWidth:17},6:{cellWidth:15},7:{cellWidth:'auto'},8:{cellWidth:11}}:{0:{cellWidth:12},1:{cellWidth:24},2:{cellWidth:22},3:{cellWidth:12},4:{cellWidth:17},5:{cellWidth:'auto'},6:{cellWidth:11}},
+didParseCell:h=>{if(h.section=='body'&&bx[h.row.index])h.cell.styles.fillColor=[254,202,202]},
 didDrawCell:h=>{if(h.section=='body'&&h.column.index==(SW?8:6)){const c=h.cell,z=4.5,cx=c.x+c.width/2,cy=c.y+c.height/2;d.setDrawColor(0);d.setLineWidth(.3);d.rect(cx-z/2,cy-z/2,z,z);
 if((p.n[keys[h.row.index]]||{}).k){d.line(cx-1.5,cy,cx-.4,cy+1.4);d.line(cx-.4,cy+1.4,cx+1.6,cy-1.6)}}}});
 y=d.lastAutoTable.finalY+12});
